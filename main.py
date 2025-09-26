@@ -23,22 +23,62 @@ def keep_alive():
 # User alerts storage
 user_alerts = {}  # {chat_id: {symbol: target_price}}
 
-def get_price(symbol: str):
+# Cryptocurrency shortform mapping
+CRYPTO_MAPPING = {
+    'btc': 'bitcoin',
+    'eth': 'ethereum',
+    'ada': 'cardano',
+    'dot': 'polkadot',
+    'sol': 'solana',
+    'matic': 'polygon',
+    'avax': 'avalanche-2',
+    'link': 'chainlink',
+    'uni': 'uniswap',
+    'ltc': 'litecoin',
+    'xrp': 'ripple',
+    'doge': 'dogecoin',
+    'bnb': 'binancecoin',
+    'usdt': 'tether',
+    'usdc': 'usd-coin',
+    'atom': 'cosmos',
+    'algo': 'algorand',
+    'xlm': 'stellar',
+    'fil': 'filecoin',
+    'icp': 'internet-computer',
+    'vet': 'vechain',
+    'theta': 'theta-token',
+    'trx': 'tron',
+    'eos': 'eos',
+    'neo': 'neo',
+    'mkr': 'maker',
+    'comp': 'compound-coin',
+    'aave': 'aave',
+    'sushi': 'sushi',
+    'snx': 'havven'
+}
+
+def get_coingecko_id(symbol: str) -> str:
+    """Convert shortform symbol to CoinGecko ID"""
     symbol = symbol.lower()
-    url = f'https://api.coingecko.com/api/v3/simple/price?ids={symbol}&vs_currencies=usd'
+    return CRYPTO_MAPPING.get(symbol, symbol)
+
+def get_price(symbol: str):
+    original_symbol = symbol.lower()
+    coingecko_id = get_coingecko_id(original_symbol)
+    url = f'https://api.coingecko.com/api/v3/simple/price?ids={coingecko_id}&vs_currencies=usd'
     try:
         response = requests.get(url)
         data = response.json()
-        return data.get(symbol, {}).get('usd')
+        return data.get(coingecko_id, {}).get('usd')
     except Exception as e:
-        print(f"Error fetching price for {symbol}: {e}")
+        print(f"Error fetching price for {original_symbol} ({coingecko_id}): {e}")
         return None
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Welcome! Set custom alert with /setalert COIN_NAME PRICE\n"
-        "Example: /setalert ethereum 4000\n"
-        "Check price with /price COIN_NAME (e.g. /price ethereum)"
+        "Example: /setalert eth 4000 or /setalert ethereum 4000\n"
+        "Check price with /price COIN_NAME (e.g. /price eth or /price bitcoin)"
     )
 
 async def setalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -47,7 +87,7 @@ async def setalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
         symbol = context.args[0].lower()
         target_price = float(context.args[1])
     except (IndexError, ValueError):
-        await update.message.reply_text("Usage: /setalert SYMBOL PRICE\nExample: /setalert ethereum 4000")
+        await update.message.reply_text("Usage: /setalert SYMBOL PRICE\nExample: /setalert eth 4000")
         return
 
     if chat_id not in user_alerts:
@@ -76,7 +116,7 @@ async def price(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         symbol = context.args[0].lower()
     except IndexError:
-        await update.message.reply_text("Usage: /price SYMBOL\nExample: /price ethereum")
+        await update.message.reply_text("Usage: /price SYMBOL\nExample: /price eth")
         return
 
     price_info = get_price(symbol)
