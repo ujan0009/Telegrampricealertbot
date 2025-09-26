@@ -75,11 +75,36 @@ def get_price(symbol: str):
         return None
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "Welcome! Set custom alert with /setalert COIN_NAME PRICE\n"
-        "Example: /setalert eth 4000 or /setalert ethereum 4000\n"
-        "Check price with /price COIN_NAME (e.g. /price eth or /price bitcoin)"
-    )
+    welcome_message = """
+🚀 **Welcome to CryptoPriceBot!** 
+
+Your personal cryptocurrency price monitoring assistant. I'll help you track prices and set intelligent alerts for your favorite coins.
+
+📊 **Available Commands:**
+
+🔔 **Set Price Alerts**
+`/setalert [coin] [price]`
+• Example: `/setalert eth 4000`
+• Example: `/setalert btc 50000`
+• I'll automatically detect if you want alerts when price rises or drops!
+
+💰 **Check Current Prices**
+`/price [coin]`
+• Example: `/price eth`
+• Example: `/price bitcoin`
+
+❓ **Get Help**
+`/help` - View detailed instructions and supported coins
+
+⚡ **Smart Features:**
+• Supports 25+ popular crypto shortcuts (eth, btc, ada, sol, etc.)
+• Automatic direction detection for alerts
+• Real-time price monitoring every 60 seconds
+• Instant notifications when your targets are hit
+
+Ready to start? Try `/price btc` to see Bitcoin's current price!
+"""
+    await update.message.reply_text(welcome_message, parse_mode='Markdown')
 
 async def setalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
@@ -87,13 +112,31 @@ async def setalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
         symbol = context.args[0].lower()
         target_price = float(context.args[1])
     except (IndexError, ValueError):
-        await update.message.reply_text("Usage: /setalert SYMBOL PRICE\nExample: /setalert eth 4000")
+        await update.message.reply_text(
+            "❌ **Invalid Format**\n\n"
+            "**Usage:** `/setalert [coin] [price]`\n\n"
+            "**Examples:**\n"
+            "• `/setalert eth 4000`\n"
+            "• `/setalert btc 50000`\n"
+            "• `/setalert ada 1.50`\n\n"
+            "💡 Use `/help` for more information!",
+            parse_mode='Markdown'
+        )
         return
 
     # Get current price to determine alert direction
     current_price = get_price(symbol)
     if current_price is None:
-        await update.message.reply_text(f"Sorry, I couldn't find the price for {symbol.upper()}. Please check the symbol and try again.")
+        await update.message.reply_text(
+            f"❌ **Coin Not Found**\n\n"
+            f"I couldn't find price data for **{symbol.upper()}**.\n\n"
+            f"**Please try:**\n"
+            f"• Check the spelling\n"
+            f"• Use popular shortcuts (eth, btc, ada, etc.)\n"
+            f"• Use full names (ethereum, bitcoin, cardano)\n"
+            f"• Type `/help` to see supported coins",
+            parse_mode='Markdown'
+        )
         return
 
     # Determine if this is an "above" or "below" alert
@@ -113,8 +156,12 @@ async def setalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
     }
     
     await update.message.reply_text(
-        f"Alert set! You'll be notified when {symbol.upper()} {direction_text}.\n"
-        f"Current price: ${current_price}"
+        f"✅ **Alert Created Successfully!**\n\n"
+        f"🎯 **Target:** {symbol.upper()} {direction_text}\n"
+        f"💰 **Current Price:** ${current_price:,.2f}\n"
+        f"⏰ **Monitoring:** Every 60 seconds\n\n"
+        f"I'll notify you immediately when your target is reached!",
+        parse_mode='Markdown'
     )
 
 async def check_prices(context: ContextTypes.DEFAULT_TYPE):
@@ -147,24 +194,110 @@ async def check_prices(context: ContextTypes.DEFAULT_TYPE):
             
             if should_trigger:
                 await context.bot.send_message(chat_id=chat_id,
-                    text=f"🚨 Alert! {symbol.upper()} {action} ${price} (target was ${target})")
+                    text=f"🚨 **PRICE ALERT TRIGGERED!**\n\n"
+                         f"🎯 **{symbol.upper()}** has {action} **${price:,.2f}**\n"
+                         f"📊 **Your Target:** ${target:,.2f}\n"
+                         f"⏰ **Time:** Just now\n\n"
+                         f"Want to set another alert? Use `/setalert {symbol} [price]`",
+                    parse_mode='Markdown')
                 # Remove alert after triggering
                 del user_alerts[chat_id][symbol]
                 if not user_alerts[chat_id]:
                     del user_alerts[chat_id]
 
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    help_text = """
+📖 **CryptoPriceBot - Complete Guide**
+
+🔔 **Setting Price Alerts**
+`/setalert [coin] [price]`
+
+**How it works:**
+• I automatically detect if you want alerts when price rises or drops
+• If target > current price → Alert when price rises to target
+• If target < current price → Alert when price drops to target
+
+**Examples:**
+• `/setalert eth 4500` - Alert when ETH reaches $4,500
+• `/setalert btc 45000` - Alert when BTC hits $45,000
+• `/setalert ada 1.20` - Alert when ADA reaches $1.20
+
+💰 **Checking Prices**
+`/price [coin]` - Get current price with formatting
+
+**Examples:**
+• `/price eth` - Ethereum price
+• `/price btc` - Bitcoin price
+• `/price sol` - Solana price
+
+🪙 **Supported Cryptocurrencies**
+**Popular Shortcuts:**
+• `btc` - Bitcoin
+• `eth` - Ethereum
+• `ada` - Cardano
+• `sol` - Solana
+• `dot` - Polkadot
+• `matic` - Polygon
+• `avax` - Avalanche
+• `link` - Chainlink
+• `uni` - Uniswap
+• `ltc` - Litecoin
+• `xrp` - Ripple
+• `doge` - Dogecoin
+• `bnb` - Binance Coin
+• `atom` - Cosmos
+• `algo` - Algorand
+• Plus many more!
+
+**Or use full names:** ethereum, bitcoin, cardano, etc.
+
+⚡ **Features**
+• Real-time monitoring every 60 seconds
+• Intelligent direction detection
+• Professional formatted messages
+• Instant notifications
+• No manual setup required
+
+Need help? Just type `/start` to return to the main menu!
+"""
+    await update.message.reply_text(help_text, parse_mode='Markdown')
+
 async def price(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         symbol = context.args[0].lower()
     except IndexError:
-        await update.message.reply_text("Usage: /price SYMBOL\nExample: /price eth")
+        await update.message.reply_text(
+            "❌ **Missing Coin Symbol**\n\n"
+            "**Usage:** `/price [coin]`\n\n"
+            "**Examples:**\n"
+            "• `/price eth` - Ethereum\n"
+            "• `/price btc` - Bitcoin\n"
+            "• `/price ada` - Cardano\n\n"
+            "💡 Use `/help` for more information!",
+            parse_mode='Markdown'
+        )
         return
 
     price_info = get_price(symbol)
     if price_info is not None:
-        await update.message.reply_text(f"The current price of {symbol.upper()} is ${price_info}")
+        await update.message.reply_text(
+            f"💰 **{symbol.upper()} Price**\n\n"
+            f"**Current:** ${price_info:,.2f} USD\n"
+            f"⏰ **Updated:** Just now\n\n"
+            f"Want to set an alert? Use `/setalert {symbol} [price]`",
+            parse_mode='Markdown'
+        )
     else:
-        await update.message.reply_text("Sorry, I couldn't find that symbol.")
+        await update.message.reply_text(
+            f"❌ **Coin Not Found**\n\n"
+            f"I couldn't find price data for **{symbol.upper()}**.\n\n"
+            f"**Please try:**\n"
+            f"• Check the spelling\n"
+            f"• Use popular shortcuts (eth, btc, ada, etc.)\n"
+            f"• Use full names (ethereum, bitcoin, cardano)\n"
+            f"• Type `/help` to see supported coins",
+            parse_mode='Markdown'
+        )
 
 def main():
     keep_alive()
@@ -173,6 +306,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("setalert", setalert))
     app.add_handler(CommandHandler("price", price))
+    app.add_handler(CommandHandler("help", help_command))
 
     # Add job queue for checking prices every 60 seconds
     if app.job_queue:
