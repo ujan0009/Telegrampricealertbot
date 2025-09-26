@@ -21,7 +21,7 @@ def keep_alive():
     t.start()
 
 # User alerts storage
-user_alerts = {}  # {chat_id: {symbol: target_price}}
+user_alerts = {}  # {chat_id: {symbol: {'target': target_price, 'direction': 'above'/'below'}}}
 
 # Cryptocurrency shortform mapping
 CRYPTO_MAPPING = {
@@ -90,23 +90,64 @@ async def setalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Usage: /setalert SYMBOL PRICE\nExample: /setalert eth 4000")
         return
 
+    # Get current price to determine alert direction
+    current_price = get_price(symbol)
+    if current_price is None:
+        await update.message.reply_text(f"Sorry, I couldn't find the price for {symbol.upper()}. Please check the symbol and try again.")
+        return
+
+    # Determine if this is an "above" or "below" alert
+    if target_price > current_price:
+        direction = "above"
+        direction_text = f"rises to ${target_price}"
+    else:
+        direction = "below"
+        direction_text = f"drops to ${target_price}"
+
     if chat_id not in user_alerts:
         user_alerts[chat_id] = {}
 
-    user_alerts[chat_id][symbol] = target_price
-    await update.message.reply_text(f"Alert set! You'll be notified when {symbol.upper()} price crosses ${target_price}.")
+    user_alerts[chat_id][symbol] = {
+        'target': target_price,
+        'direction': direction
+    }
+    
+    await update.message.reply_text(
+        f"Alert set! You'll be notified when {symbol.upper()} {direction_text}.\n"
+        f"Current price: ${current_price}"
+    )
 
 async def check_prices(context: ContextTypes.DEFAULT_TYPE):
     for chat_id, alerts in list(user_alerts.items()):
-        for symbol, target in list(alerts.items()):
+        for symbol, alert_data in list(alerts.items()):
+            # Handle both old format (just number) and new format (dict)
+            if isinstance(alert_data, dict):
+                target = alert_data['target']
+                direction = alert_data['direction']
+            else:
+                # Old format compatibility - assume "above" direction
+                target = alert_data
+                direction = "above"
+            
             price = get_price(symbol)
             if price is None:
                 print(f"Failed to get price for {symbol}")
                 continue
-            print(f"Checking {symbol} for chat {chat_id}: current={price}, target={target}")
-            if price >= target:
+                
+            print(f"Checking {symbol} for chat {chat_id}: current={price}, target={target}, direction={direction}")
+            
+            # Check if alert should trigger based on direction
+            should_trigger = False
+            if direction == "above" and price >= target:
+                should_trigger = True
+                action = "rose to"
+            elif direction == "below" and price <= target:
+                should_trigger = True
+                action = "dropped to"
+            
+            if should_trigger:
                 await context.bot.send_message(chat_id=chat_id,
-                    text=f"🚨 Alert! {symbol.upper()} reached ${price} (target was ${target})")
+                    text=f"🚨 Alert! {symbol.upper()} {action} ${price} (target was ${target})")
                 # Remove alert after triggering
                 del user_alerts[chat_id][symbol]
                 if not user_alerts[chat_id]:
