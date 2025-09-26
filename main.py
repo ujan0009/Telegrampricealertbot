@@ -93,7 +93,11 @@ def main():
     app.add_handler(CommandHandler("setalert", setalert))
     app.add_handler(CommandHandler("price", price))
 
-    app.job_queue.run_repeating(check_prices, interval=60, first=10)
+    # Add job queue for checking prices every 60 seconds
+    if app.job_queue:
+        app.job_queue.run_repeating(check_prices, interval=60, first=10)
+    else:
+        print("Warning: Job queue not available. Price alerts won't work automatically.")
 
     print("Bot started and Flask server running.")
     app.run_polling()
